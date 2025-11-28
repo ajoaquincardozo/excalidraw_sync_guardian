@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Excalidraw Sync Guardian",
+  "version": "1.0.0",
+  "description": "Previene pérdida de datos al trabajar en múltiples máquinas, alertándote sobre cambios sin guardar",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://excalidraw.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://excalidraw.com/*"],
+      "js": [
+        "utils/storage.js",
+        "utils/time.js",
+        "src/content/detector.js",
+        "src/content/state-machine.js",
+        "src/components/overlay.js",
+        "src/components/modal.js",
+        "src/components/first-open-alert.js",
+        "src/content/ui-manager.js",
+        "src/content/content.js"
+      ],
+      "css": ["styles/excalidraw-theme.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "src/background/background.js"
+  },
+  "action": {
+    "default_popup": "src/popup/popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

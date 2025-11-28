@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sync Guardian - Configuración</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="popup-header">
+      <h1>⚙️ Sync Guardian</h1>
+      <p class="subtitle">Configuración</p>
+    </header>
+
+    <main class="popup-content">
+      <section class="config-section">
+        <h2>Intervalos de Estado</h2>
+        <div class="config-row">
+          <label for="threshold-precaution">
+            <span class="label-icon">🟢→🟡</span>
+            Saludable → Precaución:
+          </label>
+          <div class="input-group">
+            <input type="number" id="threshold-precaution" min="5" max="60" value="15">
+            <span class="unit">min</span>
+          </div>
+        </div>
+        <div class="config-row">
+          <label for="threshold-anxiety">
+            <span class="label-icon">🟡→🟠</span>
+            Precaución → Ansiedad:
+          </label>
+          <div class="input-group">
+            <input type="number" id="threshold-anxiety" min="5" max="60" value="30">
+            <span class="unit">min</span>
+          </div>
+        </div>
+        <div class="config-row">
+          <label for="threshold-critical">
+            <span class="label-icon">🟠→🔴</span>
+            Ansiedad → Crítico:
+          </label>
+          <div class="input-group">
+            <input type="number" id="threshold-critical" min="5" max="120" value="45">
+            <span class="unit">min</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="config-section">
+        <h2>Opciones de Pausa</h2>
+        <div class="config-row">
+          <label for="pause-duration">Duración de pausa:</label>
+          <select id="pause-duration">
+            <option value="30">30 minutos</option>
+            <option value="60" selected>1 hora</option>
+            <option value="120">2 horas</option>
+            <option value="custom">Personalizado</option>
+          </select>
+        </div>
+        <div class="config-row" id="custom-pause-row" style="display: none;">
+          <label for="custom-pause">Minutos personalizados:</label>
+          <div class="input-group">
+            <input type="number" id="custom-pause" min="5" max="480" value="90">
+            <span class="unit">min</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="config-section">
+        <h2>Alertas</h2>
+        <div class="config-row checkbox-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="alert-first-open" checked>
+            <span>Mostrar alerta de primera apertura</span>
+          </label>
+        </div>
+        <div class="config-row checkbox-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="alert-animations" checked>
+            <span>Animaciones en estados críticos</span>
+          </label>
+        </div>
+        <div class="config-row checkbox-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="alert-sound">
+            <span>Sonido al llegar a crítico</span>
+          </label>
+        </div>
+      </section>
+
+      <div class="button-row">
+        <button id="save-config" class="btn-primary">💾 Guardar Configuración</button>
+        <button id="reset-config" class="btn-secondary">🔄 Restablecer</button>
+      </div>
+
+      <div id="save-status" class="save-status"></div>
+    </main>
+
+    <footer class="popup-footer">
+      <p>Excalidraw Sync Guardian v1.0.0</p>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
