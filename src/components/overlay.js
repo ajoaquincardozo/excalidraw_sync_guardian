@@ -106,15 +106,24 @@ class SyncOverlay {
     const icon = this.element.querySelector(".sg-icon");
     const status = this.element.querySelector(".sg-status");
     const timerContainer = this.element.querySelector(".sg-timer");
+    const pauseBtn = this.element.querySelector("#sg-pause-btn");
 
     icon.textContent = stateInfo.icon;
     status.textContent = stateInfo.text;
 
-    // Actualizar timer
+    // Actualizar timer y botón de pausa
     if (stateInfo.state === "PAUSED" && pauseMinutesRemaining !== null) {
       timerContainer.innerHTML = `⏸️ Pausado (${TimeUtils.formatTime(pauseMinutesRemaining)} restantes)`;
+      if (pauseBtn) {
+        pauseBtn.textContent = "▶️ Reanudar";
+        pauseBtn.title = "Reanudar alertas";
+      }
     } else {
       timerContainer.innerHTML = `⏱️ <span id="sg-minutes">${minutesSinceChange}</span> min desde cambio`;
+      if (pauseBtn) {
+        pauseBtn.textContent = "⏸️ Pausar";
+        pauseBtn.title = "Pausar alertas temporalmente";
+      }
     }
 
     // Actualizar color del borde
@@ -137,10 +146,20 @@ class SyncOverlay {
 
   // Hacer el overlay draggable
   makeDraggable(element) {
-    const header = element.querySelector(".sg-header");
-    header.style.cursor = "move";
+    // Hacer todo el overlay draggable por defecto
+    element.style.cursor = "move";
+    element.style.position = "fixed";
 
-    header.addEventListener("mousedown", (e) => {
+    const onMouseDown = (e) => {
+      // No hacer draggable si se hace click en botones o controles interactivos
+      if (
+        e.target.tagName === "BUTTON" ||
+        e.target.closest("button") ||
+        e.target.closest(".sg-header-controls")
+      ) {
+        return;
+      }
+
       this.isDragging = true;
       const rect = element.getBoundingClientRect();
       this.dragOffset = {
@@ -148,33 +167,51 @@ class SyncOverlay {
         y: e.clientY - rect.top,
       };
       element.style.cursor = "grabbing";
-    });
+      element.style.userSelect = "none";
+      e.preventDefault();
+      e.stopPropagation();
+    };
 
-    document.addEventListener("mousemove", (e) => {
-      if (this.isDragging) {
-        e.preventDefault();
-        let newX = e.clientX - this.dragOffset.x;
-        let newY = e.clientY - this.dragOffset.y;
+    const onMouseMove = (e) => {
+      if (!this.isDragging) return;
 
-        // Limitar a los bordes de la ventana
-        const maxX = window.innerWidth - element.offsetWidth;
-        const maxY = window.innerHeight - element.offsetHeight;
+      e.preventDefault();
+      e.stopPropagation();
 
-        newX = Math.max(0, Math.min(newX, maxX));
-        newY = Math.max(0, Math.min(newY, maxY));
+      let newX = e.clientX - this.dragOffset.x;
+      let newY = e.clientY - this.dragOffset.y;
 
-        element.style.left = newX + "px";
-        element.style.top = newY + "px";
-      }
-    });
+      // Limitar a los bordes de la ventana
+      const maxX = window.innerWidth - element.offsetWidth;
+      const maxY = window.innerHeight - element.offsetHeight;
 
-    document.addEventListener("mouseup", () => {
+      newX = Math.max(0, Math.min(newX, maxX));
+      newY = Math.max(0, Math.min(newY, maxY));
+
+      // Usar transform para movimiento más fluido
+      element.style.left = newX + "px";
+      element.style.top = newY + "px";
+    };
+
+    const onMouseUp = () => {
       if (this.isDragging) {
         this.isDragging = false;
-        element.style.cursor = "";
+        element.style.cursor = "move";
+        element.style.userSelect = "";
         this.savePosition();
       }
-    });
+    };
+
+    element.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("mousemove", onMouseMove);
+    document.addEventListener("mouseup", onMouseUp);
+
+    // Cleanup cuando se destruye
+    this._cleanupDrag = () => {
+      element.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("mouseup", onMouseUp);
+    };
   }
 
   // Guardar posición en localStorage

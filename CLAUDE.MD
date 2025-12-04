@@ -2,8 +2,8 @@
 
 ## 1. Resumen del Proyecto
 
-**Nombre**: Excalidraw Sync Guardian  
-**Tipo**: Extensión de Chrome  
+**Nombre**: Excalidraw Sync Guardian
+**Tipo**: Extensión de Chrome
 **Propósito**: Prevenir pérdida de datos al trabajar con Excalidraw en múltiples máquinas sin suscripción, mediante un sistema de alertas visuales basado en tiempo desde el último guardado.
 
 ---
@@ -94,7 +94,7 @@ Click → Verificar estado → Mostrar modal persistente con animación
 - Detectar evento de guardado en Excalidraw (si es accesible)
 - Botón manual de "Marcar como guardado" (para casos edge)
 
-**Acción**: 
+**Acción**:
 - Contador vuelve a 0
 - Estado vuelve a "Saludable" (verde)
 - Guardar timestamp en `chrome.storage.local`
@@ -109,7 +109,7 @@ Click → Verificar estado → Mostrar modal persistente con animación
 
 No hay garantía de que esta versión del documento sea la más reciente.
 
-Si trabajaste en otra máquina recientemente, verifica que tengas 
+Si trabajaste en otra máquina recientemente, verifica que tengas
 la última versión antes de hacer cambios.
 
 [✓ Entendido] [⚙️ No mostrar de nuevo]
@@ -130,7 +130,7 @@ la última versión antes de hacer cambios.
   - El contador sigue corriendo
   - No se muestran modales críticos
   - El indicador muestra "⏸️ Pausado" con el tiempo restante
-  
+
 **Expiración**: Al terminar el tiempo, vuelve al comportamiento normal
 
 ---
@@ -435,7 +435,7 @@ class ChangeDetector {
     // Método 1: Verificar estado del botón Save
     const saveButton = document.querySelector('[data-testid="save-button"]');
     if (saveButton) {
-      const isDisabled = saveButton.hasAttribute('disabled') || 
+      const isDisabled = saveButton.hasAttribute('disabled') ||
                         saveButton.classList.contains('disabled');
       this.hasUnsavedChanges = !isDisabled;
       return this.hasUnsavedChanges;
@@ -471,7 +471,7 @@ class ChangeDetector {
     setInterval(() => {
       const previousState = this.hasUnsavedChanges;
       this.detectChanges();
-      
+
       // Si cambió de unsaved a saved
       if (previousState && !this.hasUnsavedChanges) {
         this.onSaveDetected();
@@ -505,15 +505,15 @@ class SyncStateMachine {
     if (minutesSinceChange < this.config.thresholds.precaution) {
       return 'HEALTHY';
     }
-    
+
     if (minutesSinceChange < this.config.thresholds.anxiety) {
       return 'PRECAUTION';
     }
-    
+
     if (minutesSinceChange < this.config.thresholds.critical) {
       return 'ANXIETY';
     }
-    
+
     return 'CRITICAL';
   }
 
@@ -660,13 +660,13 @@ class SyncOverlay {
     const icon = this.element.querySelector('.sg-icon');
     const status = this.element.querySelector('.sg-status');
     const timer = this.element.querySelector('#sg-minutes');
-    
+
     icon.textContent = this.getIcon(state);
     status.textContent = this.getStatusText(state);
     timer.textContent = minutes;
-    
+
     this.element.style.borderColor = this.getColor(state);
-    
+
     if (state === 'ANXIETY') {
       this.element.classList.add('pulse-animation');
     } else {
@@ -677,7 +677,7 @@ class SyncOverlay {
   makeDraggable(element) {
     const header = element.querySelector('.sg-header');
     header.style.cursor = 'move';
-    
+
     header.addEventListener('mousedown', (e) => {
       this.isDragging = true;
       this.dragOffset = {
@@ -772,13 +772,13 @@ class FirstOpenAlert {
   async shouldShow() {
     const result = await chrome.storage.local.get(['firstOpenShown', 'lastSessionTimestamp']);
     const config = await chrome.storage.sync.get(['alerts']);
-    
+
     if (!config.alerts?.showFirstOpen) return false;
-    
+
     // Si nunca se mostró, o última sesión fue hace > 1 hora
     const oneHourAgo = Date.now() - (60 * 60 * 1000);
-    return !result.firstOpenShown || 
-           !result.lastSessionTimestamp || 
+    return !result.firstOpenShown ||
+           !result.lastSessionTimestamp ||
            result.lastSessionTimestamp < oneHourAgo;
   }
 
@@ -790,7 +790,7 @@ class FirstOpenAlert {
         <div class="sg-alert-icon">⚠️</div>
         <h3>Advertencia de Sincronización</h3>
         <p>No hay garantía de que esta versión del documento sea la más reciente.</p>
-        <p>Si trabajaste en otra máquina recientemente, verifica que tengas 
+        <p>Si trabajaste en otra máquina recientemente, verifica que tengas
            la última versión antes de hacer cambios.</p>
         <div class="sg-alert-actions">
           <button id="sg-alert-ok" class="sg-btn-primary">✓ Entendido</button>
@@ -807,7 +807,7 @@ class FirstOpenAlert {
 
     alert.querySelector('#sg-alert-ok').addEventListener('click', async () => {
       const noShow = alert.querySelector('#sg-alert-no-show').checked;
-      
+
       await chrome.storage.local.set({
         firstOpenShown: true,
         lastSessionTimestamp: Date.now()
@@ -873,9 +873,9 @@ class SyncModal {
       modal.innerHTML = `
         <div class="sg-sync-modal-content saved">
           <div class="sg-sync-checkmark">✓</div>
-          <h2 style="color: #6CC24A;">TODO GUARDADO</h2>
+          <h2 style="color: #6CC24A;">Operacion en proceso...</h2>
           <p style="font-size: 14px; color: #666;">
-            Puedes cambiar de máquina con seguridad
+            Cuando termines, podrás cambiar de maquina
           </p>
         </div>
       `;
@@ -1392,7 +1392,7 @@ class SyncModal {
   async function waitForExcalidraw() {
     return new Promise((resolve) => {
       const checkExcalidraw = setInterval(() => {
-        if (document.querySelector('.excalidraw') || 
+        if (document.querySelector('.excalidraw') ||
             document.querySelector('[data-testid="canvas"]')) {
           clearInterval(checkExcalidraw);
           resolve();
@@ -1437,7 +1437,7 @@ class SyncModal {
 <body>
   <div class="popup-container">
     <h1>⚙️ Sync Guardian Config</h1>
-    
+
     <section class="config-section">
       <h2>Intervalos de Estado</h2>
       <div class="config-row">
@@ -1532,11 +1532,11 @@ async function loadCurrentConfig() {
   ]);
 
   // Cargar thresholds
-  document.getElementById('threshold-precaution').value = 
+  document.getElementById('threshold-precaution').value =
     config.thresholds?.precaution || 15;
-  document.getElementById('threshold-anxiety').value = 
+  document.getElementById('threshold-anxiety').value =
     config.thresholds?.anxiety || 30;
-  document.getElementById('threshold-critical').value = 
+  document.getElementById('threshold-critical').value =
     config.thresholds?.critical || 45;
 
   // Cargar pause duration
@@ -1551,11 +1551,11 @@ async function loadCurrentConfig() {
   }
 
   // Cargar alerts
-  document.getElementById('alert-first-open').checked = 
+  document.getElementById('alert-first-open').checked =
     config.alerts?.showFirstOpen ?? true;
-  document.getElementById('alert-animations').checked = 
+  document.getElementById('alert-animations').checked =
     config.alerts?.animations ?? true;
-  document.getElementById('alert-sound').checked = 
+  document.getElementById('alert-sound').checked =
     config.alerts?.sound ?? false;
 }
 
@@ -1675,8 +1675,8 @@ function showSaveStatus(message) {
 
 ## 13. Licencia y Distribución
 
-**Licencia**: MIT  
-**Distribución**: Chrome Web Store  
+**Licencia**: MIT
+**Distribución**: Chrome Web Store
 **Repositorio**: GitHub (público)
 
 ---

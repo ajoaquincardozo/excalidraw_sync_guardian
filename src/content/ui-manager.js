@@ -20,6 +20,9 @@ class UIManager {
     // Cargar configuración
     this.config = await StorageManager.loadConfig();
 
+    // Inicializar syncModal con el detector
+    this.syncModal.setDetector(this.detector);
+
     // Crear overlay
     this.overlay.create(
       () => this.handleSyncClick(),
@@ -117,18 +120,34 @@ class UIManager {
 
   // Handler: Click en botón Pausar
   async handlePauseClick() {
-    const pauseDuration = this.config.pauseDuration || 60;
-    await this.stateMachine.pause(pauseDuration);
-    this.overlay.showFeedback(
-      `⏸️ Pausado por ${TimeUtils.formatTime(pauseDuration)}`,
-      "info",
-    );
+    const state = await StorageManager.getLocalState();
+
+    // Si está pausado, reanudar
+    if (state.isPaused && state.pauseUntil && Date.now() < state.pauseUntil) {
+      await this.stateMachine.resume();
+      this.overlay.showFeedback("▶️ Alertas reanudadas", "success");
+    } else {
+      // Si no está pausado, pausar
+      const pauseDuration = this.config.pauseDuration || 60;
+      await this.stateMachine.pause(pauseDuration);
+      this.overlay.showFeedback(
+        `⏸️ Pausado por ${TimeUtils.formatTime(pauseDuration)}`,
+        "info",
+      );
+    }
+
+    // Actualizar UI inmediatamente
+    await this.update();
   }
 
   // Handler: Pausar desde modal
   async handlePause() {
     await this.handlePauseClick();
     this.modalShown = false;
+    // Cerrar el modal manualmente
+    this.modal.close();
+    // Forzar actualización inmediata del overlay
+    await this.update();
   }
 
   // Handler: Cerrar modal

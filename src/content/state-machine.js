@@ -3,7 +3,7 @@
 class SyncStateMachine {
   constructor(config) {
     this.config = config;
-    this.currentState = 'HEALTHY';
+    this.currentState = "HEALTHY";
     this.isPaused = false;
     this.pauseUntil = null;
   }
@@ -21,44 +21,44 @@ class SyncStateMachine {
 
     // Si está pausado y no ha expirado
     if (this.isPaused && pauseUntil && !TimeUtils.hasExpired(pauseUntil)) {
-      this.currentState = 'PAUSED';
-      return 'PAUSED';
+      this.currentState = "PAUSED";
+      return "PAUSED";
     }
 
     // Si no hay cambios sin guardar
     if (minutesSinceChange === 0) {
-      this.currentState = 'HEALTHY';
-      return 'HEALTHY';
+      this.currentState = "HEALTHY";
+      return "HEALTHY";
     }
 
     // Determinar estado basado en thresholds
     if (minutesSinceChange < this.config.thresholds.precaution) {
-      this.currentState = 'HEALTHY';
-      return 'HEALTHY';
+      this.currentState = "HEALTHY";
+      return "HEALTHY";
     }
 
     if (minutesSinceChange < this.config.thresholds.anxiety) {
-      this.currentState = 'PRECAUTION';
-      return 'PRECAUTION';
+      this.currentState = "PRECAUTION";
+      return "PRECAUTION";
     }
 
     if (minutesSinceChange < this.config.thresholds.critical) {
-      this.currentState = 'ANXIETY';
-      return 'ANXIETY';
+      this.currentState = "ANXIETY";
+      return "ANXIETY";
     }
 
-    this.currentState = 'CRITICAL';
-    return 'CRITICAL';
+    this.currentState = "CRITICAL";
+    return "CRITICAL";
   }
 
   // Obtener color del estado
   getStateColor(state) {
     const colors = {
-      HEALTHY: '#6CC24A',
-      PRECAUTION: '#FFC107',
-      ANXIETY: '#FF9800',
-      CRITICAL: '#F44336',
-      PAUSED: '#9E9E9E'
+      HEALTHY: "#6CC24A",
+      PRECAUTION: "#FFC107",
+      ANXIETY: "#FF9800",
+      CRITICAL: "#F44336",
+      PAUSED: "#9E9E9E",
     };
     return colors[state] || colors.HEALTHY;
   }
@@ -66,11 +66,11 @@ class SyncStateMachine {
   // Obtener ícono del estado
   getStateIcon(state) {
     const icons = {
-      HEALTHY: '🟢',
-      PRECAUTION: '🟡',
-      ANXIETY: '🟠',
-      CRITICAL: '🔴',
-      PAUSED: '⏸️'
+      HEALTHY: "🟢",
+      PRECAUTION: "🟡",
+      ANXIETY: "🟠",
+      CRITICAL: "🔴",
+      PAUSED: "⏸️",
     };
     return icons[state] || icons.HEALTHY;
   }
@@ -78,11 +78,11 @@ class SyncStateMachine {
   // Obtener texto descriptivo del estado
   getStateText(state) {
     const texts = {
-      HEALTHY: 'Saludable',
-      PRECAUTION: 'Precaución',
-      ANXIETY: 'Ansiedad',
-      CRITICAL: 'Crítico',
-      PAUSED: 'Pausado'
+      HEALTHY: "Saludable",
+      PRECAUTION: "Precaución",
+      ANXIETY: "Ansiedad",
+      CRITICAL: "Crítico",
+      PAUSED: "Pausado",
     };
     return texts[state] || texts.HEALTHY;
   }
@@ -95,8 +95,8 @@ class SyncStateMachine {
       icon: this.getStateIcon(state),
       text: this.getStateText(state),
       minutes: minutesSinceChange,
-      shouldAnimate: state === 'ANXIETY' || state === 'CRITICAL',
-      shouldShowModal: state === 'CRITICAL'
+      shouldAnimate: state === "ANXIETY",
+      shouldShowModal: state === "CRITICAL",
     };
   }
 
@@ -120,7 +120,7 @@ class SyncStateMachine {
     this.pauseUntil = TimeUtils.getFutureTimestamp(durationMinutes);
     await StorageManager.saveLocalState({
       isPaused: true,
-      pauseUntil: this.pauseUntil
+      pauseUntil: this.pauseUntil,
     });
   }
 
@@ -130,22 +130,22 @@ class SyncStateMachine {
     this.pauseUntil = null;
     await StorageManager.saveLocalState({
       isPaused: false,
-      pauseUntil: null
+      pauseUntil: null,
     });
   }
 
   // Verificar si debe mostrar animaciones
   shouldAnimate(state) {
-    return state === 'ANXIETY' || state === 'CRITICAL';
+    return state === "ANXIETY" || state === "CRITICAL";
   }
 
   // Verificar si debe mostrar modal
   shouldShowModal(state, hasUnsavedChanges) {
-    return state === 'CRITICAL' && hasUnsavedChanges;
+    return state === "CRITICAL" && hasUnsavedChanges;
   }
 
   // Verificar si debe reproducir sonido
   shouldPlaySound(state, alertsConfig) {
-    return state === 'CRITICAL' && alertsConfig?.sound === true;
+    return state === "CRITICAL" && alertsConfig?.sound === true;
   }
 }
