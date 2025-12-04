@@ -63,13 +63,29 @@ Cuando se trabaja con Excalidraw en múltiples máquinas sin la suscripción pag
 
 **Botón en el overlay** que permite:
 - Verificar instantáneamente si hay cambios sin guardar
-- Mostrar feedback visual del resultado
+- Mostrar modal de espera persistente (molesto intencionalmente)
 - Útil antes de cambiar de máquina
 
 **Comportamiento**:
 ```
-Click → Verificar estado → Mostrar resultado (✓ guardado / ⚠️ pendiente)
+Click → Verificar estado → Mostrar modal persistente con animación
 ```
+
+**Modal de Sync**:
+- **Si hay cambios pendientes**:
+  - Modal con mensaje "⚠️ Cambios pendientes - Debes guardar antes de continuar"
+  - Animación fluida y continua (ej: spinner, pulse, loading dots)
+  - **No se cierra automáticamente** - el usuario debe cerrarlo manualmente
+  - Botón "Cerrar" para volver al trabajo
+  - Diseño molesto para forzar al usuario a guardar
+
+- **Si todo está guardado**:
+  - Modal con mensaje "✓ Todo guardado - Puedes cambiar de máquina con seguridad"
+  - Animación de éxito breve
+  - Se cierra automáticamente después de 2 segundos
+  - Botón "Cerrar" opcional
+
+**Propósito**: Hacer que la verificación sea suficientemente molesta para que el usuario opte por guardar en lugar de cerrar el modal.
 
 ### 3.6 Reset del Contador
 
@@ -196,12 +212,18 @@ font-family: "Virgil", "Cascadia", sans-serif;
 
 **Diseño**:
 ```
-┌─────────────────────────┐
-│  🟢  Saludable          │
-│  ⏱️  5 min desde cambio │
-│  [🔄 Sync] [⏸️ Pausar]  │
-└─────────────────────────┘
+┌──────────────────────────────┐
+│ [⚙️] [✕]                      │ <- Header con botones de control
+│  🟢  Saludable               │
+│  ⏱️  5 min desde cambio      │
+│  [🔄 Sync] [⏸️ Pausar]       │
+└──────────────────────────────┘
 ```
+
+**Estructura del Header**:
+- **⚙️ Configuración** (esquina superior izquierda): Abre el popup de configuración
+- **✕ Cerrar** (esquina superior derecha): Cierra/oculta el overlay completamente
+- Ambos botones pequeños, discretos pero accesibles
 
 **Propiedades CSS**:
 - Bordes redondeados: `border-radius: 8px`
@@ -209,6 +231,16 @@ font-family: "Virgil", "Cascadia", sans-serif;
 - Fondo semi-transparente cuando está en estado saludable
 - Draggable (poder moverlo por la pantalla)
 - Posición default: esquina superior derecha
+
+**Comportamiento del botón Cerrar (✕)**:
+- Al cerrarlo, el overlay desaparece completamente
+- Se guarda preferencia en `chrome.storage.local`
+- Usuario puede volver a mostrarlo desde el icono de la extensión en Chrome
+- Opcional: Mostrar tooltip "Cerrar overlay (puedes volver a abrirlo desde el icono de extensión)"
+
+**Comportamiento del botón Configuración (⚙️)**:
+- Abre el popup de configuración en una ventana modal dentro de Excalidraw
+- O alternativamente, envía mensaje a la extensión para abrir el popup nativo de Chrome
 
 ### 5.4 Modal Crítico
 
@@ -260,6 +292,7 @@ excalidraw-sync-guardian/
 │   └── components/
 │       ├── overlay.js          # Componente del overlay
 │       ├── modal.js            # Modal crítico
+│       ├── sync-modal.js       # Modal de verificación manual (Sync)
 │       └── first-open-alert.js # Alerta de primera apertura
 ├── styles/
 │   └── excalidraw-theme.css    # Estilos consistentes
@@ -292,6 +325,7 @@ excalidraw-sync-guardian/
         "src/content/state-machine.js",
         "src/components/overlay.js",
         "src/components/modal.js",
+        "src/components/sync-modal.js",
         "src/components/first-open-alert.js",
         "src/content/ui-manager.js",
         "src/content/content.js"
@@ -317,6 +351,40 @@ excalidraw-sync-guardian/
     "128": "icons/icon128.png"
   }
 }
+```
+
+### 6.2.1 Background Service Worker
+
+```javascript
+// src/background/background.js
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'openSettings') {
+    // Abrir el popup de configuración
+    chrome.action.openPopup();
+  }
+});
+
+// Listener para mostrar/ocultar el overlay desde el icono de extensión
+chrome.action.onClicked.addListener((tab) => {
+  // Enviar mensaje al content script para mostrar el overlay
+  chrome.tabs.sendMessage(tab.id, { action: 'toggleOverlay' });
+});
+```
+
+**Nota**: En el content.js, también necesitarás agregar un listener para el mensaje 'toggleOverlay':
+
+```javascript
+// Agregar al content.js
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'toggleOverlay') {
+    const { overlayHidden } = await chrome.storage.local.get(['overlayHidden']);
+    if (overlayHidden) {
+      overlay.show();
+    } else {
+      overlay.hide();
+    }
+  }
+});
 ```
 
 ### 6.3 Flujo de Datos
@@ -533,6 +601,10 @@ class SyncOverlay {
     overlay.id = 'sync-guardian-overlay';
     overlay.className = 'sync-guardian-overlay';
     overlay.innerHTML = `
+      <div class="sg-header-controls">
+        <button id="sg-config-btn" class="sg-header-btn sg-config-btn" title="Configuración">⚙️</button>
+        <button id="sg-close-btn" class="sg-header-btn sg-close-btn" title="Cerrar overlay">✕</button>
+      </div>
       <div class="sg-header">
         <span class="sg-icon">🟢</span>
         <span class="sg-status">Saludable</span>
@@ -545,11 +617,43 @@ class SyncOverlay {
         <button id="sg-pause-btn" class="sg-btn">⏸️ Pausar</button>
       </div>
     `;
-    
+
     this.makeDraggable(overlay);
+    this.attachHeaderHandlers(overlay);
     document.body.appendChild(overlay);
     this.element = overlay;
     return overlay;
+  }
+
+  attachHeaderHandlers(overlay) {
+    // Botón de cerrar
+    overlay.querySelector('#sg-close-btn').addEventListener('click', () => {
+      this.hide();
+    });
+
+    // Botón de configuración
+    overlay.querySelector('#sg-config-btn').addEventListener('click', () => {
+      this.openSettings();
+    });
+  }
+
+  hide() {
+    if (this.element) {
+      this.element.style.display = 'none';
+      chrome.storage.local.set({ overlayHidden: true });
+    }
+  }
+
+  show() {
+    if (this.element) {
+      this.element.style.display = 'block';
+      chrome.storage.local.set({ overlayHidden: false });
+    }
+  }
+
+  openSettings() {
+    // Enviar mensaje a la extensión para abrir el popup
+    chrome.runtime.sendMessage({ action: 'openSettings' });
   }
 
   update(state, minutes) {
@@ -717,6 +821,103 @@ class FirstOpenAlert {
 
       this.close();
     });
+  }
+
+  close() {
+    if (this.element) {
+      this.element.remove();
+      this.element = null;
+    }
+  }
+}
+```
+
+### 7.4 Sync Modal Component
+
+```javascript
+// sync-modal.js
+class SyncModal {
+  constructor() {
+    this.element = null;
+  }
+
+  show(hasChanges) {
+    if (this.element) return; // Ya está visible
+
+    const modal = document.createElement('div');
+    modal.id = 'sync-guardian-sync-modal';
+    modal.className = 'sg-sync-modal-backdrop';
+
+    if (hasChanges) {
+      // Modal con cambios pendientes - MOLESTO
+      modal.innerHTML = `
+        <div class="sg-sync-modal-content pending">
+          <div class="sg-sync-pulse"></div>
+          <h2 style="color: #FF9800;">⚠️ CAMBIOS PENDIENTES</h2>
+          <p style="font-size: 16px; margin: 16px 0;">
+            <strong>Debes guardar antes de continuar</strong>
+          </p>
+          <p style="color: #666; font-size: 14px;">
+            Tienes cambios sin guardar. Si cambias de máquina ahora,
+            podrías perder tu trabajo.
+          </p>
+          <div style="margin-top: 24px;">
+            <button id="sg-sync-close" class="sg-btn-secondary">
+              Cerrar y continuar trabajando
+            </button>
+          </div>
+        </div>
+      `;
+    } else {
+      // Modal todo guardado - SE CIERRA SOLO
+      modal.innerHTML = `
+        <div class="sg-sync-modal-content saved">
+          <div class="sg-sync-checkmark">✓</div>
+          <h2 style="color: #6CC24A;">TODO GUARDADO</h2>
+          <p style="font-size: 14px; color: #666;">
+            Puedes cambiar de máquina con seguridad
+          </p>
+        </div>
+      `;
+
+      // Auto-cerrar después de 2 segundos
+      setTimeout(() => {
+        this.close();
+      }, 2000);
+    }
+
+    document.body.appendChild(modal);
+    this.element = modal;
+
+    // Event handlers solo para el caso de cambios pendientes
+    if (hasChanges) {
+      const closeBtn = modal.querySelector('#sg-sync-close');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => {
+          this.close();
+        });
+      }
+
+      // NO permitir cerrar con click en backdrop cuando hay cambios
+      // (hacerlo más molesto)
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          // Animar el modal para indicar que debe cerrarlo con el botón
+          const content = modal.querySelector('.sg-sync-modal-content');
+          content.style.animation = 'shake 0.5s';
+          setTimeout(() => {
+            content.style.animation = '';
+          }, 500);
+        }
+      });
+    } else {
+      // Permitir cerrar con click en backdrop cuando todo está guardado
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+          this.close();
+        }
+      });
+    }
   }
 
   close() {
@@ -931,6 +1132,133 @@ class FirstOpenAlert {
   font-size: 12px;
   color: #666;
 }
+
+/* Modal de Sync Manual */
+.sg-sync-modal-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000001;
+  font-family: "Virgil", "Cascadia", sans-serif;
+}
+
+.sg-sync-modal-content {
+  background: white;
+  border-radius: 12px;
+  padding: 32px;
+  max-width: 400px;
+  text-align: center;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  position: relative;
+}
+
+.sg-sync-modal-content.pending {
+  border: 3px solid #FF9800;
+}
+
+.sg-sync-modal-content.saved {
+  border: 3px solid #6CC24A;
+}
+
+/* Animaciones para el modal de sync */
+.sg-sync-spinner {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 20px;
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid #FF9800;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.sg-sync-pulse {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 20px;
+  background: #FF9800;
+  border-radius: 50%;
+  animation: pulse-sync 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse-sync {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.2); opacity: 0.7; }
+}
+
+.sg-sync-checkmark {
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 20px;
+  font-size: 60px;
+  color: #6CC24A;
+  animation: checkmark-appear 0.5s ease-out;
+}
+
+@keyframes checkmark-appear {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+/* Botones del header del overlay */
+.sg-header-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #E0E0E0;
+}
+
+.sg-header-btn {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s;
+  opacity: 0.6;
+}
+
+.sg-header-btn:hover {
+  opacity: 1;
+  background: #F5F5F5;
+}
+
+.sg-close-btn {
+  color: #999;
+}
+
+.sg-close-btn:hover {
+  color: #F44336;
+}
+
+.sg-config-btn {
+  color: #666;
+}
+
+.sg-config-btn:hover {
+  color: #333;
+}
+
+/* Animación de shake para el modal de sync */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-10px); }
+  75% { transform: translateX(10px); }
+}
 ```
 
 ---
@@ -954,10 +1282,17 @@ class FirstOpenAlert {
   const stateMachine = new SyncStateMachine(config);
   const overlay = new SyncOverlay();
   const modal = new CriticalModal(handlePause, handleModalClose);
+  const syncModal = new SyncModal();
   const firstOpenAlert = new FirstOpenAlert();
 
   // Crear UI
   overlay.create();
+
+  // Verificar si el overlay estaba oculto
+  const { overlayHidden } = await chrome.storage.local.get(['overlayHidden']);
+  if (overlayHidden) {
+    overlay.hide();
+  }
 
   // Mostrar alerta de primera apertura si corresponde
   if (await firstOpenAlert.shouldShow()) {
@@ -1008,7 +1343,7 @@ class FirstOpenAlert {
   // Event handlers
   document.getElementById('sg-sync-btn').addEventListener('click', async () => {
     const hasChanges = detector.detectChanges();
-    showSyncFeedback(hasChanges);
+    syncModal.show(hasChanges);
   });
 
   document.getElementById('sg-pause-btn').addEventListener('click', async () => {

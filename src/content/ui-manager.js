@@ -7,8 +7,9 @@ class UIManager {
     this.overlay = new SyncOverlay();
     this.modal = new CriticalModal(
       () => this.handlePause(),
-      () => this.handleModalClose()
+      () => this.handleModalClose(),
     );
+    this.syncModal = new SyncModal();
     this.firstOpenAlert = new FirstOpenAlert();
     this.modalShown = false;
     this.config = null;
@@ -22,7 +23,7 @@ class UIManager {
     // Crear overlay
     this.overlay.create(
       () => this.handleSyncClick(),
-      () => this.handlePauseClick()
+      () => this.handlePauseClick(),
     );
 
     // Mostrar alerta de primera apertura si corresponde
@@ -69,17 +70,24 @@ class UIManager {
     const currentState = this.stateMachine.calculateState(
       minutesSinceChange,
       state.isPaused,
-      state.pauseUntil
+      state.pauseUntil,
     );
 
     // Obtener info del estado
-    const stateInfo = this.stateMachine.getStateInfo(currentState, minutesSinceChange);
+    const stateInfo = this.stateMachine.getStateInfo(
+      currentState,
+      minutesSinceChange,
+    );
 
     // Actualizar overlay
     this.overlay.update(stateInfo, minutesSinceChange, pauseMinutesRemaining);
 
     // Gestionar modal crítico
-    if (stateInfo.shouldShowModal && state.hasUnsavedChanges && !this.modalShown) {
+    if (
+      stateInfo.shouldShowModal &&
+      state.hasUnsavedChanges &&
+      !this.modalShown
+    ) {
       this.modal.show(minutesSinceChange);
       this.modalShown = true;
 
@@ -93,7 +101,7 @@ class UIManager {
     }
 
     // Reset flag de modal si ya no estamos en crítico
-    if (currentState !== 'CRITICAL' || !state.hasUnsavedChanges) {
+    if (currentState !== "CRITICAL" || !state.hasUnsavedChanges) {
       this.modalShown = false;
       if (this.modal.isVisible()) {
         this.modal.close();
@@ -104,19 +112,17 @@ class UIManager {
   // Handler: Click en botón Sync
   async handleSyncClick() {
     const hasChanges = await this.detector.manualCheck();
-
-    if (hasChanges) {
-      this.overlay.showFeedback('⚠️ Cambios pendientes', 'warning');
-    } else {
-      this.overlay.showFeedback('✓ Todo guardado', 'success');
-    }
+    this.syncModal.show(hasChanges);
   }
 
   // Handler: Click en botón Pausar
   async handlePauseClick() {
     const pauseDuration = this.config.pauseDuration || 60;
     await this.stateMachine.pause(pauseDuration);
-    this.overlay.showFeedback(`⏸️ Pausado por ${TimeUtils.formatTime(pauseDuration)}`, 'info');
+    this.overlay.showFeedback(
+      `⏸️ Pausado por ${TimeUtils.formatTime(pauseDuration)}`,
+      "info",
+    );
   }
 
   // Handler: Pausar desde modal
@@ -134,7 +140,9 @@ class UIManager {
   playAlertSound() {
     try {
       // Crear un tono simple usando Web Audio API
-      const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const audioContext = new (
+        window.AudioContext || window.webkitAudioContext
+      )();
       const oscillator = audioContext.createOscillator();
       const gainNode = audioContext.createGain();
 
@@ -142,15 +150,18 @@ class UIManager {
       gainNode.connect(audioContext.destination);
 
       oscillator.frequency.value = 800; // Hz
-      oscillator.type = 'sine';
+      oscillator.type = "sine";
 
       gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+      gainNode.gain.exponentialRampToValueAtTime(
+        0.01,
+        audioContext.currentTime + 0.5,
+      );
 
       oscillator.start(audioContext.currentTime);
       oscillator.stop(audioContext.currentTime + 0.5);
     } catch (error) {
-      console.warn('No se pudo reproducir sonido de alerta:', error);
+      console.warn("No se pudo reproducir sonido de alerta:", error);
     }
   }
 

@@ -3,12 +3,8 @@
   "name": "Excalidraw Sync Guardian",
   "version": "1.0.0",
   "description": "Previene pérdida de datos al trabajar en múltiples máquinas, alertándote sobre cambios sin guardar",
-  "permissions": [
-    "storage"
-  ],
-  "host_permissions": [
-    "https://excalidraw.com/*"
-  ],
+  "permissions": ["storage"],
+  "host_permissions": ["https://excalidraw.com/*"],
   "content_scripts": [
     {
       "matches": ["https://excalidraw.com/*"],
@@ -19,6 +15,7 @@
         "src/content/state-machine.js",
         "src/components/overlay.js",
         "src/components/modal.js",
+        "src/components/sync-modal.js",
         "src/components/first-open-alert.js",
         "src/content/ui-manager.js",
         "src/content/content.js"
